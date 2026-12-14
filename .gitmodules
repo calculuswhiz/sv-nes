@@ -1,0 +1,3 @@
+[submodule "sv-6502"]
+	path = sv-6502
+	url = https://github.com/calculuswhiz/sv-6502.git

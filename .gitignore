@@ -1,0 +1,8 @@
+obj_dir
+*~
+*.vcd
+.vscode
+.cache
+.DS_Store
+# Game ROMs aren't ours to share
+*.nes
