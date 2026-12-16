@@ -7,6 +7,11 @@ import "../LibVerilator/VerilatedVcdC"
 DOTS_PER_CPU_CYCLE :: 3
 DOTS_PER_SCANLINE :: 341
 SCANLINES_PER_FRAME :: 262
+SCREEN_WIDTH :: 256
+SCREEN_HEIGHT :: 240
+
+// A picture, one colour (0-63) per pixel
+Frame :: [SCREEN_HEIGHT][SCREEN_WIDTH]u8
 
 PRG_BANK_SIZE :: 0x4000
 // What the cartridge shows the CPU, from $8000
@@ -33,6 +38,10 @@ Nes :: struct {
 	cycle_dot:         int,
 	// The waveform, if there is one
 	vcd:               VerilatedVcdC.Ptr,
+	// The picture being drawn. Each line is complete once the PPU has left it.
+	frame:             Frame,
+	// Frames finished since power-on
+	frames:            int,
 }
 
 // Loads a cartridge and resets the NES. Returns in the cycle that fetches the
@@ -97,6 +106,19 @@ run_dot :: proc(nes: ^Nes) {
 		}
 	}
 	nes.dots += 1
+
+	scanline, dot := int(nes.p.dbg_scanline^), int(nes.p.dbg_dot^)
+	if scanline < SCREEN_HEIGHT && dot >= 1 && dot <= SCREEN_WIDTH {
+		nes.frame[scanline][dot - 1] = nes.p.pixel_color^
+	} else if scanline == SCREEN_HEIGHT && dot == 0 {
+		nes.frames += 1
+	}
+}
+
+// Runs until the next frame is complete
+run_frame :: proc(nes: ^Nes) {
+	start := nes.frames
+	for nes.frames == start do run_dot(nes)
 }
 
 // Runs to the last dot of a CPU cycle. The ports then show what the cycle did on

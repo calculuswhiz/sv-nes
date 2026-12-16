@@ -126,3 +126,23 @@ log_state :: proc(line: string) -> (state: string, ok: bool) {
 	if len(line) < 86 || line[48:50] != "A:" do return
 	return fmt.tprintf("%s %s", line[:4], strings.trim_space(line[48:])), true
 }
+
+// nestest from its reset vector, as on a NES: it shows a menu of its tests, and
+// waits for a controller. png_out/nestest.png shows it.
+@(test)
+nestest_menu :: proc(t: ^testing.T) {
+	if !os.exists(ROM_PATH) {
+		log.warn("nestest_menu SKIPPED: run `make nestest` to download it")
+		return
+	}
+	rom, err := os.read_entire_file(ROM_PATH, context.allocator)
+	defer delete(rom)
+	if !testing.expectf(t, err == nil, "can't read nestest: %v", err) do return
+	cart, ok := ines_cartridge(rom)
+	if !testing.expect(t, ok, "nestest.nes isn't an NROM cartridge") do return
+
+	nes := power_on(cart)
+	defer power_off(&nes)
+	for _ in 0 ..< 30 do run_frame(&nes)
+	write_png("./png_out/nestest.png", &nes.frame)
+}
