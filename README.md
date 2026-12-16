@@ -44,7 +44,7 @@ Play an NROM cartridge in a window, with the keyboard as controller 1:
 | Start  | Enter       |
 | Select | Right Shift |
 
-F12 saves the screen to `png_out`, and Esc quits. The simulation runs at about 90% of a NES's speed, so games run a little slow; the window's title shows the frame rate. It's capped at 60 frames a second, in case it gets faster. For checking it without a keyboard, `--frames N` quits after N frames and `--save picture.png` saves what the window showed last.
+F12 saves the screen to `png_out`, and Esc quits. The window has its own build of the simulation, in `obj_dir/untraced`, which can't write waveforms and is about 6% faster for it. That's still a little under a NES's speed, so games run a little slow; the window's title shows the frame rate. It's capped at 60 frames a second, in case it gets faster. For checking it without a keyboard, `--frames N` quits after N frames and `--save picture.png` saves what the window showed last.
 
 ## Clocks
 
@@ -75,7 +75,7 @@ The PPU puts out a colour number (0-63) per dot, and the tests' PNGs turn those 
 - `verilog/ppu.sv` is the PPU. The nametables' RAM is in `nes.sv`, and the cartridge (`nrom.sv`) chooses how they're mirrored.
 - `verilog/nrom.sv` also has 8K of RAM at $6000, as emulators give every iNES cartridge. Test ROMs write their results there.
 - `tests/odin/nes` has the tests. `nes.odin` there loads cartridges, runs the clock and keeps the picture, `program.odin` writes small test programs, and `png.odin` writes pictures. `background_tests.odin` checks the PPU's background against its own renderer, pixel by pixel.
-- `play` is the window. It uses `tests/odin/nes` to run the NES, and raylib, which comes with Odin, to draw it.
+- `play` is the window. It uses `tests/odin/nes` to run the NES, and raylib, which comes with Odin, to draw it. The Makefile points the generated bindings' library paths at `NES_MODEL_DIR` (in `nes.odin`), so the window can link the untraced build.
 - `tests/odin/LibVerilator` is copied from the CPU's tests, because it has to link with this repo's `obj_dir`.
 
 ## Updating the CPU

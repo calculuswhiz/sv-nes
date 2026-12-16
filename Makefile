@@ -48,9 +48,14 @@ verilate: $(CPU)/cpu_6502.sv
 ./obj_dir/generateBindings: $(CPU_REPO)/scripts/generateBindings.odin
 	odin build $< -file -out:$@
 
+# The generated Odin names the model's libraries by their paths. sed turns
+# those into NES_MODEL_DIR (nes.odin), so the window can link another build.
+BINDINGS_ODIN = ./tests/odin/nes/bindings.generated.odin
+
 ./obj_dir/Vnes.binding.cpp: ./obj_dir/Vnes.h ./obj_dir/generateBindings
-	./obj_dir/generateBindings nes ./obj_dir/Vnes.h $@ \
-		./tests/odin/nes/bindings.generated.odin nes
+	./obj_dir/generateBindings nes ./obj_dir/Vnes.h $@ $(BINDINGS_ODIN) nes
+	sed 's|"[./]*obj_dir/|NES_MODEL_DIR + "/|g' $(BINDINGS_ODIN) > $(BINDINGS_ODIN).tmp
+	mv $(BINDINGS_ODIN).tmp $(BINDINGS_ODIN)
 
 BINDING_FLAGS = -std=c++23 -fPIC -I$(VERILATOR_INCLUDE) -I./obj_dir
 
@@ -62,16 +67,38 @@ BINDING_FLAGS = -std=c++23 -fPIC -I$(VERILATOR_INCLUDE) -I./obj_dir
 	$(CXX) $(BINDING_FLAGS) -c $< -o $(@:.a=.o)
 	ar rcs $@ $(@:.a=.o)
 
+# The window's build of the model: the same design without waveform tracing,
+# which makes it about 6% faster. Verilator's runtime and the bindings are the
+# same for both builds, so only the model's two libraries differ, and those go
+# here.
+UNTRACED = ./obj_dir/untraced
+
+# Always runs, like verilate
+.PHONY: verilate-untraced
+verilate-untraced: $(CPU)/cpu_6502.sv
+	verilator --cc --build -j 0 --Mdir $(UNTRACED) \
+		-CFLAGS -std=c++23 -MAKEFLAGS CXX=$(CXX) $(DESIGN)
+
+$(UNTRACED)/Vnes.h: verilate-untraced
+	@:
+
+# The same bindings, built against this model's header
+$(UNTRACED)/Vnes.binding.a: ./obj_dir/Vnes.binding.cpp $(UNTRACED)/Vnes.h
+	cp ./obj_dir/Vnes.binding.cpp $(UNTRACED)/Vnes.binding.cpp
+	$(CXX) $(BINDING_FLAGS) -c $(UNTRACED)/Vnes.binding.cpp -o $(@:.a=.o)
+	ar rcs $@ $(@:.a=.o)
+
 # A window to play an NROM cartridge in: `make play ROM=game.nes`
 .PHONY: play
 play: ./obj_dir/play
 	@test -n "$(ROM)" || { echo "Say which cartridge: make play ROM=game.nes"; exit 1; }
 	./obj_dir/play "$(ROM)"
 
-# Always runs: Odin doesn't check what changed
+# Always runs: Odin doesn't check what changed. It links the untraced model, by
+# a path relative to the bindings.
 .PHONY: ./obj_dir/play
-./obj_dir/play: all
-	odin build ./play -o:speed -out:$@
+./obj_dir/play: all $(UNTRACED)/Vnes.binding.a
+	odin build ./play -o:speed -define:NES_MODEL_DIR=../../../obj_dir/untraced -out:$@
 
 .PHONY: test
 test: all
