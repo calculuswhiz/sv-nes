@@ -4,7 +4,11 @@ package nes
 
 import "../LibVerilator/VerilatedVcdC"
 
-foreign import Vnes_lib {"system:c++", NES_MODEL_DIR + "/Vnes.binding.a", NES_MODEL_DIR + "/libVnes.a"}
+// Where the libraries are, relative to this file. Another build of Vnes can
+// be linked instead with -define:Vnes_LIB_DIR=<folder>.
+Vnes_LIB_DIR :: #config(Vnes_LIB_DIR, "../../../obj_dir")
+
+foreign import Vnes_lib {"system:c++", Vnes_LIB_DIR + "/Vnes.binding.a", Vnes_LIB_DIR + "/libVnes.a"}
 
 Vnes :: distinct rawptr
 

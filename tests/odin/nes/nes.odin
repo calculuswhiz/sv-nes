@@ -10,11 +10,6 @@ SCANLINES_PER_FRAME :: 262
 SCREEN_WIDTH :: 256
 SCREEN_HEIGHT :: 240
 
-// Where the model's libraries are, relative to bindings.generated.odin. The tests
-// use the build in obj_dir, which can write waveforms. The window links the one
-// in obj_dir/untraced, which can't, so power_on mustn't be given a vcd_path there.
-NES_MODEL_DIR :: #config(NES_MODEL_DIR, "../../../obj_dir")
-
 // A picture, one colour (0-63) per pixel
 Frame :: [SCREEN_HEIGHT][SCREEN_WIDTH]u8
 
@@ -63,7 +58,8 @@ Nes :: struct {
 }
 
 // Loads a cartridge and resets the NES. Returns in the cycle that fetches the
-// first opcode. If there's a vcd_path, it writes a waveform there.
+// first opcode. If there's a vcd_path, it writes a waveform there, which the
+// window's build of the model (in obj_dir/untraced) can't.
 power_on :: proc(cart: Cartridge, vcd_path: cstring = nil) -> (nes: Nes) {
 	// Becomes this thread's context, which create() uses. Models that share one
 	// can't each have a waveform.

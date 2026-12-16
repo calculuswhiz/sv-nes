@@ -75,7 +75,7 @@ The PPU puts out a colour number (0-63) per dot, and the tests' PNGs turn those 
 - `verilog/ppu.sv` is the PPU. The nametables' RAM is in `nes.sv`, and the cartridge (`nrom.sv`) chooses how they're mirrored.
 - `verilog/nrom.sv` also has 8K of RAM at $6000, as emulators give every iNES cartridge. Test ROMs write their results there.
 - `tests/odin/nes` has the tests. `nes.odin` there loads cartridges, runs the clock and keeps the picture, `program.odin` writes small test programs, and `png.odin` writes pictures. `background_tests.odin` checks the PPU's background against its own renderer, pixel by pixel.
-- `play` is the window. It uses `tests/odin/nes` to run the NES, and raylib, which comes with Odin, to draw it. The Makefile points the generated bindings' library paths at `NES_MODEL_DIR` (in `nes.odin`), so the window can link the untraced build.
+- `play` is the window. It uses `tests/odin/nes` to run the NES, and raylib, which comes with Odin, to draw it. The generated bindings take the folder of the model's libraries as a setting, `Vnes_LIB_DIR`, which the window's build points at `obj_dir/untraced`.
 - `tests/odin/LibVerilator` is copied from the CPU's tests, because it has to link with this repo's `obj_dir`.
 
 ## Updating the CPU
@@ -83,5 +83,5 @@ The PPU puts out a colour number (0-63) per dot, and the tests' PNGs turn those 
 Check out the release you want in the submodule, then commit the change here:
 
     git -C sv-6502 fetch --tags
-    git -C sv-6502 checkout v1.0.0
+    git -C sv-6502 checkout v1.1.0
     git add sv-6502

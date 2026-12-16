@@ -48,14 +48,9 @@ verilate: $(CPU)/cpu_6502.sv
 ./obj_dir/generateBindings: $(CPU_REPO)/scripts/generateBindings.odin
 	odin build $< -file -out:$@
 
-# The generated Odin names the model's libraries by their paths. sed turns
-# those into NES_MODEL_DIR (nes.odin), so the window can link another build.
-BINDINGS_ODIN = ./tests/odin/nes/bindings.generated.odin
-
 ./obj_dir/Vnes.binding.cpp: ./obj_dir/Vnes.h ./obj_dir/generateBindings
-	./obj_dir/generateBindings nes ./obj_dir/Vnes.h $@ $(BINDINGS_ODIN) nes
-	sed 's|"[./]*obj_dir/|NES_MODEL_DIR + "/|g' $(BINDINGS_ODIN) > $(BINDINGS_ODIN).tmp
-	mv $(BINDINGS_ODIN).tmp $(BINDINGS_ODIN)
+	./obj_dir/generateBindings nes ./obj_dir/Vnes.h $@ \
+		./tests/odin/nes/bindings.generated.odin nes
 
 BINDING_FLAGS = -std=c++23 -fPIC -I$(VERILATOR_INCLUDE) -I./obj_dir
 
@@ -94,11 +89,12 @@ play: ./obj_dir/play
 	@test -n "$(ROM)" || { echo "Say which cartridge: make play ROM=game.nes"; exit 1; }
 	./obj_dir/play "$(ROM)"
 
-# Always runs: Odin doesn't check what changed. It links the untraced model, by
-# a path relative to the bindings.
+# Always runs: Odin doesn't check what changed. Vnes_LIB_DIR, a setting in the
+# generated bindings, says where the model's libraries are, relative to the
+# bindings, so this links the untraced model.
 .PHONY: ./obj_dir/play
 ./obj_dir/play: all $(UNTRACED)/Vnes.binding.a
-	odin build ./play -o:speed -define:NES_MODEL_DIR=../../../obj_dir/untraced -out:$@
+	odin build ./play -o:speed -define:Vnes_LIB_DIR=../../../obj_dir/untraced -out:$@
 
 .PHONY: test
 test: all
