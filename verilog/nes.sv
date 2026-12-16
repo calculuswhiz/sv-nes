@@ -1,5 +1,5 @@
-// The NES. So far the CPU, its RAM, the PPU without sprites, and an NROM
-// cartridge.
+// The NES. So far the CPU, its RAM, the PPU without sprites, two standard
+// controllers, and an NROM cartridge.
 module nes (
 	// One cycle per PPU dot, 3 per CPU cycle
 	input clk,
@@ -12,6 +12,11 @@ module nes (
 	input [14:0] load_address,
 	input [7:0] load_data,
 	input vertical_mirroring,
+
+	// The buttons pressed on each controller: A, B, Select, Start, Up, Down,
+	// Left, Right, from bit 0
+	input [7:0] buttons_1,
+	input [7:0] buttons_2,
 
 	// The CPU's bus. The data is valid from dot 1 of the cycle to its end.
 	output [15:0] dbg_address,
@@ -123,6 +128,9 @@ module nes (
 	wire ram_selected = cpu_address[15:13] == 3'b000;
 	// $2000-$3FFF: the PPU's 8 registers, over and over
 	wire ppu_selected = cpu_address[15:13] == 3'b001;
+	// $4016 and $4017 read the controllers, and writing $4016 strobes them.
+	// ($4017's writes will be the APU's.)
+	wire controller_selected = cpu_address[15:1] == 15'h200b;
 
 	wire [7:0] ram_rdata, ppu_rdata, cart_rdata;
 	wire cart_answers;
@@ -137,6 +145,9 @@ module nes (
 				data_bus <= ram_rdata;
 			else if (ppu_selected)
 				data_bus <= ppu_rdata;
+			// Only bits 0-4 are driven. Bits 1-4 are for other devices.
+			else if (controller_selected)
+				data_bus <= {data_bus[7:5], 4'b0000, cpu_address[0] ? controller_2_data : controller_1_data};
 			else if (cart_answers)
 				data_bus <= cart_rdata;
 			// Otherwise nothing answers, and the CPU reads what was last on
@@ -150,6 +161,35 @@ module nes (
 		.address(cpu_address[10:0]),
 		.wdata(cpu_wdata),
 		.rdata(ram_rdata)
+	);
+
+	// #endregion
+
+	// #region Controllers
+
+	logic controller_strobe;
+	wire controller_1_data, controller_2_data;
+	wire controller_read = bus_access & controller_selected & cpu_rw;
+
+	always_ff @(posedge clk) begin
+		if (bus_access & controller_selected & ~cpu_rw & ~cpu_address[0])
+			controller_strobe <= cpu_wdata[0];
+	end
+
+	controller Controller1(
+		.clk(clk),
+		.buttons(buttons_1),
+		.strobe(controller_strobe),
+		.read(controller_read & ~cpu_address[0]),
+		.data(controller_1_data)
+	);
+
+	controller Controller2(
+		.clk(clk),
+		.buttons(buttons_2),
+		.strobe(controller_strobe),
+		.read(controller_read & cpu_address[0]),
+		.data(controller_2_data)
 	);
 
 	// #endregion

@@ -146,3 +146,65 @@ nestest_menu :: proc(t: ^testing.T) {
 	for _ in 0 ..< 30 do run_frame(&nes)
 	write_png("./png_out/nestest.png", &nes.frame)
 }
+
+// Presses Start on nestest's menu, which runs all its tests and shows how each
+// group did. png_out/nestest_run.png shows the results.
+@(test)
+nestest_run_from_menu :: proc(t: ^testing.T) {
+	if !os.exists(ROM_PATH) {
+		log.warn("nestest_run_from_menu SKIPPED: run `make nestest` to download it")
+		return
+	}
+	rom, err := os.read_entire_file(ROM_PATH, context.allocator)
+	defer delete(rom)
+	if !testing.expectf(t, err == nil, "can't read nestest: %v", err) do return
+	cart, ok := ines_cartridge(rom)
+	if !testing.expect(t, ok, "nestest.nes isn't an NROM cartridge") do return
+
+	nes := power_on(cart)
+	defer power_off(&nes)
+	for _ in 0 ..< 30 do run_frame(&nes)
+	menu := nes.frame
+	press(&nes, 1, {.Start})
+	for _ in 0 ..< 5 do run_frame(&nes)
+	press(&nes, 1, {})
+	for _ in 0 ..< 60 do run_frame(&nes)
+	write_png("./png_out/nestest_run.png", &nes.frame)
+
+	// The 14 groups' lines are rows 4-17 of tiles, and each shows its result in
+	// columns 4 and 5: "OK", or an error number. Nothing else changes.
+	FIRST_ROW :: 4
+	LAST_ROW :: 17
+	RESULT_COLUMN :: 4
+	backdrop := menu[0][0]
+	for row in 0 ..< SCREEN_HEIGHT / 8 {
+		for column in 0 ..< SCREEN_WIDTH / 8 {
+			is_result := row >= FIRST_ROW && row <= LAST_ROW && (column == RESULT_COLUMN || column == RESULT_COLUMN + 1)
+			changed := false
+			for y in 0 ..< 8 do for x in 0 ..< 8 {
+				if menu[row * 8 + y][column * 8 + x] != nes.frame[row * 8 + y][column * 8 + x] do changed = true
+			}
+			testing.expectf(t, changed == is_result, "tile row %d, column %d: changed=%v", row, column, changed)
+		}
+	}
+
+	// The font is ASCII, in the first pattern table
+	shows :: proc(frame: ^Frame, chr: []u8, row, column: int, char: u8, backdrop: u8) -> bool {
+		tile := chr[int(char) * 16:]
+		for y in 0 ..< 8 do for x in 0 ..< 8 {
+			bit := u8(7 - x)
+			lit := (tile[y] >> bit) & 1 | (tile[y + 8] >> bit) & 1 != 0
+			if lit != (frame[row * 8 + y][column * 8 + x] != backdrop) do return false
+		}
+		return true
+	}
+	for row in FIRST_ROW ..= LAST_ROW {
+		testing.expectf(
+			t,
+			shows(&nes.frame, cart.chr, row, RESULT_COLUMN, 'O', backdrop) &&
+			shows(&nes.frame, cart.chr, row, RESULT_COLUMN + 1, 'K', backdrop),
+			"tile row %d doesn't say OK: see png_out/nestest_run.png",
+			row,
+		)
+	}
+}

@@ -77,13 +77,14 @@ peek_vram :: proc(p: ^Program, address: u16, expected: u8, what: string) {
 	lda(p, 0x2007, expected, what)
 }
 
-// Runs the program from $8000 in a cartridge with this CHR and mirroring, one
-// instruction at a time, and checks A where it should
+// Runs the program from $8000 in a cartridge with this CHR and mirroring, and
+// these buttons held, one instruction at a time, and checks A where it should
 run_program :: proc(
 	t: ^testing.T,
 	p: ^Program,
 	chr: []u8 = nil,
 	vertical_mirroring := false,
+	buttons: [2]Buttons = {},
 	vcd_path: cstring = nil,
 ) {
 	prg := make([]u8, 2 * PRG_BANK_SIZE)
@@ -93,6 +94,8 @@ run_program :: proc(
 
 	nes := power_on({prg = prg, chr = chr, vertical_mirroring = vertical_mirroring}, vcd_path)
 	defer power_off(&nes)
+	press(&nes, 1, buttons[0])
+	press(&nes, 2, buttons[1])
 	testing.expect_value(t, nes.p.dbg_PC^, PROGRAM_START)
 	for instruction in p.instructions {
 		run_instruction(&nes)

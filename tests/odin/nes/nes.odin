@@ -13,6 +13,19 @@ SCREEN_HEIGHT :: 240
 // A picture, one colour (0-63) per pixel
 Frame :: [SCREEN_HEIGHT][SCREEN_WIDTH]u8
 
+// A controller's buttons, in the order it sends them
+Button :: enum u8 {
+	A,
+	B,
+	Select,
+	Start,
+	Up,
+	Down,
+	Left,
+	Right,
+}
+Buttons :: bit_set[Button;u8]
+
 PRG_BANK_SIZE :: 0x4000
 // What the cartridge shows the CPU, from $8000
 PRG_SPACE :: 0x8000
@@ -89,6 +102,12 @@ power_on :: proc(cart: Cartridge, vcd_path: cstring = nil) -> (nes: Nes) {
 	nes.p.reset_n^ = 1
 	for nes.p.dbg_sync^ == 0 do run_cycle(&nes)
 	return
+}
+
+// Holds down these buttons on controller 1 or 2, and lets go of the others
+press :: proc(nes: ^Nes, controller: int, buttons: Buttons) {
+	port := nes.p.buttons_1 if controller == 1 else nes.p.buttons_2
+	port^ = transmute(u8)buttons
 }
 
 power_off :: proc(nes: ^Nes) {

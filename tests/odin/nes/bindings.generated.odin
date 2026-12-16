@@ -17,6 +17,8 @@ Vnes_Ports :: struct {
 	load_address:       ^u16, // input [14:0]
 	load_data:          ^u8, // input [7:0]
 	vertical_mirroring: ^u8, // input [0:0]
+	buttons_1:          ^u8, // input [7:0]
+	buttons_2:          ^u8, // input [7:0]
 	dbg_address:        ^u16, // output [15:0]
 	dbg_rw:             ^u8, // output [0:0]
 	dbg_data:           ^u8, // output [7:0]

@@ -62,6 +62,17 @@ BINDING_FLAGS = -std=c++23 -fPIC -I$(VERILATOR_INCLUDE) -I./obj_dir
 	$(CXX) $(BINDING_FLAGS) -c $< -o $(@:.a=.o)
 	ar rcs $@ $(@:.a=.o)
 
+# A window to play an NROM cartridge in: `make play ROM=game.nes`
+.PHONY: play
+play: ./obj_dir/play
+	@test -n "$(ROM)" || { echo "Say which cartridge: make play ROM=game.nes"; exit 1; }
+	./obj_dir/play "$(ROM)"
+
+# Always runs: Odin doesn't check what changed
+.PHONY: ./obj_dir/play
+./obj_dir/play: all
+	odin build ./play -o:speed -out:$@
+
 .PHONY: test
 test: all
 	odin test ./tests/odin/nes
