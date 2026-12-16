@@ -1,9 +1,9 @@
 package nes
 
 /*
-Runs Kevin Horton's nestest ROM on the whole NES and compares the CPU with the
-log of a known good emulator (Nintendulator) before every instruction: PC, A, X,
-Y, P, S, and the cycle count so far.
+Runs Kevin Horton's nestest ROM on the whole NES and compares it with the log of
+a known good emulator (Nintendulator) before every instruction: PC, A, X, Y, P,
+S, the PPU's scanline and dot, and the cycle count so far.
 
 `make nestest` downloads the ROM and the log and runs this. They aren't ours, so
 they aren't in the repo, and this test is skipped until they're downloaded.
@@ -45,14 +45,15 @@ nestest :: proc(t: ^testing.T) {
 		testing.expectf(t, false, "can't read nestest: %v, %v", rom_err, log_err)
 		return
 	}
-	original, ok := ines_prg(rom)
+	cart, ok := ines_cartridge(rom)
 	if !testing.expect(t, ok, "nestest.nes isn't an NROM cartridge") do return
 
-	prg := slice.clone(original)
+	prg := slice.clone(cart.prg)
 	defer delete(prg)
 	set_reset_vector(prg, AUTOMATION_START)
+	cart.prg = prg
 
-	nes := power_on(prg)
+	nes := power_on(cart)
 	defer power_off(&nes)
 	first_dot := nes.dots
 
@@ -72,13 +73,15 @@ nestest :: proc(t: ^testing.T) {
 			return
 		}
 		got := fmt.tprintf(
-			"%04X A:%02X X:%02X Y:%02X P:%02X SP:%02X CYC:%d",
+			"%04X A:%02X X:%02X Y:%02X P:%02X SP:%02X PPU:%3d,%3d CYC:%d",
 			nes.p.dbg_PC^,
 			nes.p.dbg_A^,
 			nes.p.dbg_X^,
 			nes.p.dbg_Y^,
 			nes.p.dbg_P^,
 			nes.p.dbg_S^,
+			nes.cycle_scanline,
+			nes.cycle_dot,
 			RESET_CYCLES + (nes.dots - first_dot) / DOTS_PER_CPU_CYCLE,
 		)
 		// Everything after the first difference would be wrong too, so stop
@@ -116,13 +119,10 @@ nestest :: proc(t: ^testing.T) {
 	log.infof("nestest: matches the log at all %d instructions", lines)
 }
 
-// The parts of a log line to compare. Lines have fixed columns up to the PPU's
-// position:
+// The parts of a log line to compare: all but the disassembly.
 // C000  4C F5 C5  JMP $C5F5                       A:00 X:00 Y:00 P:24 SP:FD PPU:  0, 21 CYC:7
 @(private = "file")
 log_state :: proc(line: string) -> (state: string, ok: bool) {
-	if len(line) < 73 do return
-	cycle := strings.index(line, "CYC:")
-	if cycle < 0 do return
-	return fmt.tprintf("%s %s %s", line[:4], line[48:73], strings.trim_space(line[cycle:])), true
+	if len(line) < 86 || line[48:50] != "A:" do return
+	return fmt.tprintf("%s %s", line[:4], strings.trim_space(line[48:])), true
 }
