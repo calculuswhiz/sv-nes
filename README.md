@@ -1,6 +1,6 @@
 # sv-nes
 
-A NES in SystemVerilog, simulated with Verilator. So far it has the CPU, its RAM and NROM cartridges, but no graphics, sound or controllers.
+A NES in SystemVerilog, simulated with Verilator. So far it has the CPU, its RAM, NROM cartridges, and the PPU's timing, registers and memory. The PPU doesn't draw yet, and there's no sound or controllers.
 
 The CPU is [sv-6502](https://github.com/calculuswhiz/sv-6502), a git submodule pinned to one of its releases. Its README explains its interrupt, stall and reset behaviour.
 
@@ -22,18 +22,31 @@ Build the simulation and run the tests, which write waveforms to `vcd_out`:
 
     make test
 
-Run [nestest](https://www.nesdev.org/wiki/Emulator_tests) on the whole NES and compare it with the log of a good run. This downloads the ROM and the log into the CPU's `obj_dir` the first time, and `make test` includes it from then on:
+Run [nestest](https://www.nesdev.org/wiki/Emulator_tests) on the whole NES and compare it with the log of a good run, PPU position included. This downloads the ROM and the log into the CPU's `obj_dir` the first time, and `make test` includes it from then on:
 
     make nestest
+
+Download blargg's tests of the PPU's vblank flag and NMI (`ppu_vbl_nmi`) into `test_roms`, which `make test` then runs too. Their `readme.txt` there says what each checks:
+
+    make test-roms
 
 ## Clocks
 
 `clk` runs once per PPU dot, and `verilog/cpu_clock.sv` divides it by 3 for the CPU. The CPU's bus does one access per CPU cycle, on the `clk` edge marked by `bus_access`. Anything a read or write changes should change on that edge: the CPU gets what was there just before it.
 
+Reset starts the PPU's frame and a CPU cycle together, and holds the CPU 4 cycles longer than the PPU, so that its reset takes the 6502's 7 cycles. The CPU and PPU then line up as in nestest's log. The NES's reset doesn't restart the PPU's frame, but this way every run is the same.
+
+The PPU's timing passes all of blargg's `ppu_vbl_nmi` tests, to the PPU clock. Not done yet:
+
+- The PPU ignores writes to some registers for about a frame after reset. Here it doesn't.
+- Bits of the PPU's registers that nothing drives read back what was last on its bus. On the NES that fades after a while. Here it doesn't.
+
 ## Structure
 
 - `verilog/nes.sv` is the whole NES, and holds the CPU's memory map.
-- `tests/odin/nes` has the tests, and `nes.odin` there loads programs and runs the clock.
+- `verilog/ppu.sv` is the PPU. The nametables' RAM is in `nes.sv`, and the cartridge (`nrom.sv`) chooses how they're mirrored.
+- `verilog/nrom.sv` also has 8K of RAM at $6000, as emulators give every iNES cartridge. Test ROMs write their results there.
+- `tests/odin/nes` has the tests. `nes.odin` there loads cartridges and runs the clock, and `program.odin` writes small test programs.
 - `tests/odin/LibVerilator` is copied from the CPU's tests, because it has to link with this repo's `obj_dir`.
 
 ## Updating the CPU

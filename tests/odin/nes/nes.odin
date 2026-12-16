@@ -5,10 +5,22 @@ import "../LibVerilator/VerilatedContext"
 import "../LibVerilator/VerilatedVcdC"
 
 DOTS_PER_CPU_CYCLE :: 3
+DOTS_PER_SCANLINE :: 341
+SCANLINES_PER_FRAME :: 262
 
 PRG_BANK_SIZE :: 0x4000
 // What the cartridge shows the CPU, from $8000
 PRG_SPACE :: 0x8000
+CHR_SIZE :: 0x2000
+
+// What goes in an NROM cartridge
+Cartridge :: struct {
+	// 16K or 32K
+	prg:                []u8,
+	// 8K, or empty for zeros
+	chr:                []u8,
+	vertical_mirroring: bool,
+}
 
 Nes :: struct {
 	verilator_context: VerilatedContext.VerilatedContext_Ptr,
@@ -16,13 +28,16 @@ Nes :: struct {
 	p:                 Vnes_Ports,
 	// Since power-on
 	dots:              int,
+	// The PPU's dot as the current CPU cycle started
+	cycle_scanline:    int,
+	cycle_dot:         int,
 	// The waveform, if there is one
 	vcd:               VerilatedVcdC.Ptr,
 }
 
-// Loads a program of 16K or 32K and resets the NES. Returns in the cycle that
-// fetches the first opcode. If there's a vcd_path, it writes a waveform there.
-power_on :: proc(prg: []u8, vcd_path: cstring = nil) -> (nes: Nes) {
+// Loads a cartridge and resets the NES. Returns in the cycle that fetches the
+// first opcode. If there's a vcd_path, it writes a waveform there.
+power_on :: proc(cart: Cartridge, vcd_path: cstring = nil) -> (nes: Nes) {
 	// Becomes this thread's context, which create() uses. Models that share one
 	// can't each have a waveform.
 	nes.verilator_context = VerilatedContext.create()
@@ -35,14 +50,22 @@ power_on :: proc(prg: []u8, vcd_path: cstring = nil) -> (nes: Nes) {
 	eval(nes.model)
 
 	nes.p.reset_n^ = 0
-	nes.p.prg_load^ = 1
+	nes.p.vertical_mirroring^ = u8(cart.vertical_mirroring)
+	nes.p.load_prg^ = 1
 	for i in 0 ..< PRG_SPACE {
-		nes.p.prg_load_address^ = u16(i)
+		nes.p.load_address^ = u16(i)
 		// The NES shows a 16K program twice
-		nes.p.prg_load_data^ = prg[i % len(prg)]
+		nes.p.load_data^ = cart.prg[i % len(cart.prg)]
 		run_dot(&nes)
 	}
-	nes.p.prg_load^ = 0
+	nes.p.load_prg^ = 0
+	nes.p.load_chr^ = 1
+	for i in 0 ..< CHR_SIZE {
+		nes.p.load_address^ = u16(i)
+		nes.p.load_data^ = cart.chr[i] if i < len(cart.chr) else 0
+		run_dot(&nes)
+	}
+	nes.p.load_chr^ = 0
 
 	// After loading, which would be most of the waveform
 	if vcd_path != nil {
@@ -80,23 +103,48 @@ run_dot :: proc(nes: ^Nes) {
 // the bus, and the registers as they were when it started.
 run_cycle :: proc(nes: ^Nes) {
 	run_dot(nes)
+	nes.cycle_scanline = int(nes.p.dbg_scanline^)
+	nes.cycle_dot = int(nes.p.dbg_dot^)
 	for nes.dots % DOTS_PER_CPU_CYCLE != 0 do run_dot(nes)
 }
 
-// The program in an iNES file (https://www.nesdev.org/wiki/INES). Only for NROM
-// cartridges.
-ines_prg :: proc(file: []u8) -> (prg: []u8, ok: bool) {
+// Runs to the end of the instruction being fetched. Returns after the cycle that
+// fetches the next one.
+run_instruction :: proc(nes: ^Nes) {
+	run_cycle(nes)
+	for nes.p.dbg_sync^ == 0 do run_cycle(nes)
+}
+
+// An iNES file (https://www.nesdev.org/wiki/INES), if it's an NROM cartridge
+ines_cartridge :: proc(file: []u8) -> (cart: Cartridge, ok: bool) {
 	HEADER_SIZE :: 16
 	TRAINER_SIZE :: 512
 
 	if len(file) < HEADER_SIZE || string(file[:4]) != "NES\x1a" do return
-	banks := int(file[4])
+	prg_banks := int(file[4])
+	chr_banks := int(file[5])
 	mapper := file[6] >> 4 | file[7] & 0xf0
-	if mapper != 0 || (banks != 1 && banks != 2) do return
+	// No CHR means the cartridge has RAM for it instead, which NROM doesn't
+	if mapper != 0 || (prg_banks != 1 && prg_banks != 2) || chr_banks != 1 do return
 
 	start := HEADER_SIZE
 	if file[6] & 0x04 != 0 do start += TRAINER_SIZE
-	end := start + banks * PRG_BANK_SIZE
-	if len(file) < end do return
-	return file[start:end], true
+	chr_start := start + prg_banks * PRG_BANK_SIZE
+	if len(file) < chr_start + CHR_SIZE do return
+	cart.prg = file[start:chr_start]
+	cart.chr = file[chr_start:][:CHR_SIZE]
+	cart.vertical_mirroring = file[6] & 0x01 != 0
+	return cart, true
+}
+
+// Where a program starts. Both 16K and 32K ones show their last 16K at $C000,
+// and the vectors are in its last bytes.
+set_reset_vector :: proc(prg: []u8, address: u16) {
+	prg[len(prg) - 4] = u8(address)
+	prg[len(prg) - 3] = u8(address >> 8)
+}
+
+set_nmi_vector :: proc(prg: []u8, address: u16) {
+	prg[len(prg) - 6] = u8(address)
+	prg[len(prg) - 5] = u8(address >> 8)
 }

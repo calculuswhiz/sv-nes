@@ -6,3 +6,6 @@ obj_dir
 .DS_Store
 # Game ROMs aren't ours to share
 *.nes
+
+# Downloaded test ROMs aren't ours to share either
+test_roms

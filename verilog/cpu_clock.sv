@@ -5,6 +5,8 @@
 //	cpu_clk     /           \_____/
 //	             _____             _____
 //	bus_access  /     \___________/
+//	                         _____
+//	cycle_start ____________/     \____
 //
 // The CPU starts a cycle when cpu_clk rises, and decodes what it read when
 // cpu_clk falls. The bus does its one access on the clk edge between the two,
@@ -18,7 +20,9 @@ module cpu_clock (
 	/* verilator lint_off PROCASSINIT */
 	output logic cpu_clk = 0,
 	// The next rising edge of clk is the one that accesses the bus
-	output bus_access
+	output bus_access,
+	// The next rising edge of clk starts a CPU cycle
+	output cycle_start
 );
 
 	logic [1:0] dot = 2'd2;
@@ -31,5 +35,6 @@ module cpu_clock (
 	end
 
 	assign bus_access = dot == 2'd0;
+	assign cycle_start = dot == 2'd2;
 
 endmodule
