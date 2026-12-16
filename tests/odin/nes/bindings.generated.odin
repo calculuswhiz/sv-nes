@@ -4,7 +4,7 @@ package nes
 
 import "../LibVerilator/VerilatedVcdC"
 
-foreign import Vnes_lib {"system:c++", "../../../obj_dir/Vnes.binding.a", "../../../obj_dir/libVnes.a"}
+foreign import Vnes_lib {"system:c++", NES_MODEL_DIR + "/Vnes.binding.a", NES_MODEL_DIR + "/libVnes.a"}
 
 Vnes :: distinct rawptr
 
