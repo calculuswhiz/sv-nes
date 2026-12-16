@@ -15,8 +15,8 @@ CXX := clang++
 VERILATOR_INCLUDE := $(shell verilator --getenv VERILATOR_ROOT)/include
 
 # Git doesn't track empty folders. obj_dir is for everything built here, and the
-# tests write their waveforms to vcd_out.
-$(shell mkdir -p ./obj_dir ./vcd_out)
+# tests write their waveforms to vcd_out and their pictures to png_out.
+$(shell mkdir -p ./obj_dir ./vcd_out ./png_out)
 
 # The simulation, and what the Odin tests need to use it
 .PHONY: all
@@ -109,4 +109,4 @@ test-roms: $(PPU_VBL_NMI)/readme.txt $(PPU_VBL_NMI)/01-vbl_basics.nes \
 
 .PHONY: clean
 clean:
-	rm -rf ./obj_dir ./vcd_out
+	rm -rf ./obj_dir ./vcd_out ./png_out

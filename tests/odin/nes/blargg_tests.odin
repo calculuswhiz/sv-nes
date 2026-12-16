@@ -3,7 +3,8 @@ package nes
 /*
 Runs blargg's test ROMs (https://www.nesdev.org/wiki/Emulator_tests). Each one
 writes its result to the cartridge's RAM at $6000: a status byte, a signature,
-and from $6004 the text it would show on screen. Its readme says what the text
+and from $6004 the text it shows on screen. A picture of the screen goes in
+png_out. Its readme says what the text
 and the result codes mean.
 
 `make test-roms` downloads them into test_roms. They aren't ours, so they aren't
@@ -13,6 +14,7 @@ in the repo, and these tests are skipped until they're downloaded.
 import "core:fmt"
 import "core:log"
 import "core:os"
+import "core:path/filepath"
 import "core:strings"
 import "core:testing"
 
@@ -61,6 +63,12 @@ run_blargg :: proc(t: ^testing.T, path: string) {
 		// until then
 		if address == RESULTS && results[0] < RUNNING && signed(results[:]) do break
 	}
+
+	// What it shows on screen, once that's drawn
+	run_frame(&nes)
+	run_frame(&nes)
+	picture := fmt.tprintf("./png_out/%s.png", strings.trim_suffix(filepath.base(path), ".nes"))
+	write_png(picture, &nes.frame)
 
 	text := strings.trim_space(string(cstring(raw_data(results[4:]))))
 	if !signed(results[:]) || results[0] >= RUNNING {

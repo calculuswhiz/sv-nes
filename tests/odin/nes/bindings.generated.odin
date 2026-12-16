@@ -28,6 +28,7 @@ Vnes_Ports :: struct {
 	dbg_P:              ^u8, // output [7:0]
 	dbg_sync:           ^u8, // output [0:0]
 	dbg_jammed:         ^u8, // output [0:0]
+	pixel_color:        ^u8, // output [5:0]
 	dbg_scanline:       ^u16, // output [8:0]
 	dbg_dot:            ^u16, // output [8:0]
 }

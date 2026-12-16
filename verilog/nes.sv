@@ -1,4 +1,4 @@
-// The NES. So far the CPU, its RAM, the PPU without drawing, and an NROM
+// The NES. So far the CPU, its RAM, the PPU without sprites, and an NROM
 // cartridge.
 module nes (
 	// One cycle per PPU dot, 3 per CPU cycle
@@ -28,6 +28,10 @@ module nes (
 	// The CPU is fetching an opcode
 	output dbg_sync,
 	output dbg_jammed,
+
+	// The colour (0-63) of the dot the PPU is drawing, on dots 1-256 of
+	// lines 0-239. https://www.nesdev.org/wiki/PPU_palettes
+	output [5:0] pixel_color,
 
 	// The dot the PPU is drawing
 	output [8:0] dbg_scanline,
@@ -169,6 +173,7 @@ module nes (
 		.vram_rdata(vram_address[13] ? ciram_rdata : chr_rdata),
 		.vram_write(vram_write),
 		.vram_wdata(vram_wdata),
+		.pixel_color(pixel_color),
 		.dbg_scanline(dbg_scanline),
 		.dbg_dot(dbg_dot)
 	);

@@ -1,6 +1,6 @@
 # sv-nes
 
-A NES in SystemVerilog, simulated with Verilator. So far it has the CPU, its RAM, NROM cartridges, and the PPU's timing, registers and memory. The PPU doesn't draw yet, and there's no sound or controllers.
+A NES in SystemVerilog, simulated with Verilator. So far it has the CPU, its RAM, NROM cartridges, and the PPU, which draws the background but not sprites yet. There's no sound or controllers.
 
 The CPU is [sv-6502](https://github.com/calculuswhiz/sv-6502), a git submodule pinned to one of its releases. Its README explains its interrupt, stall and reset behaviour.
 
@@ -18,7 +18,7 @@ Check the design (only needs Verilator):
 
     make lint
 
-Build the simulation and run the tests, which write waveforms to `vcd_out`:
+Build the simulation and run the tests, which write waveforms to `vcd_out` and pictures of the screen to `png_out`:
 
     make test
 
@@ -40,13 +40,19 @@ The PPU's timing passes all of blargg's `ppu_vbl_nmi` tests, to the PPU clock. N
 
 - The PPU ignores writes to some registers for about a frame after reset. Here it doesn't.
 - Bits of the PPU's registers that nothing drives read back what was last on its bus. On the NES that fades after a while. Here it doesn't.
+- Reading or writing `$2007` while the PPU draws moves its address as on the NES, but writes are lost, and reads get whatever is on the PPU's bus.
+- The colour emphasis bits of `$2001` aren't drawn.
+
+## Pictures
+
+The PPU puts out a colour number (0-63) per dot, and the tests' PNGs turn those into RGB with a palette worked out from the NES's video signal. `png_out/palette.png` shows all 64. It's close to the NES's colours, but not exact, as no two TVs agree anyway.
 
 ## Structure
 
 - `verilog/nes.sv` is the whole NES, and holds the CPU's memory map.
 - `verilog/ppu.sv` is the PPU. The nametables' RAM is in `nes.sv`, and the cartridge (`nrom.sv`) chooses how they're mirrored.
 - `verilog/nrom.sv` also has 8K of RAM at $6000, as emulators give every iNES cartridge. Test ROMs write their results there.
-- `tests/odin/nes` has the tests. `nes.odin` there loads cartridges and runs the clock, and `program.odin` writes small test programs.
+- `tests/odin/nes` has the tests. `nes.odin` there loads cartridges, runs the clock and keeps the picture, `program.odin` writes small test programs, and `png.odin` writes pictures. `background_tests.odin` checks the PPU's background against its own renderer, pixel by pixel.
 - `tests/odin/LibVerilator` is copied from the CPU's tests, because it has to link with this repo's `obj_dir`.
 
 ## Updating the CPU
